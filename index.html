@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Цветовая игра на двоих</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            max-width: 400px;
+            width: 100%;
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 24px;
+        }
+        
+        .player-indicator {
+            text-align: center;
+            margin-bottom: 15px;
+            padding: 10px;
+            background: #f0f0f0;
+            border-radius: 10px;
+        }
+        
+        .player-indicator span {
+            font-weight: bold;
+            color: #764ba2;
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .cell {
+            aspect-ratio: 1;
+            border-radius: 15px;
+            border: 3px solid #ddd;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            background: #f9f9f9;
+            min-height: 120px;
+        }
+        
+        .cell:hover {
+            transform: scale(1.05);
+            border-color: #764ba2;
+        }
+        
+        .cell.selected-red {
+            background: #ff4757;
+            border-color: #ff4757;
+            color: white;
+        }
+        
+        .cell.selected-green {
+            background: #2ed573;
+            border-color: #2ed573;
+            color: white;
+        }
+        
+        .cell-label {
+            font-size: 14px;
+            font-weight: bold;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        
+        .cell-status {
+            font-size: 12px;
+            text-align: center;
+            padding: 5px;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        .color-btn {
+            flex: 1;
+            min-width: 80px;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            color: white;
+        }
+        
+        .color-btn.red {
+            background: #ff4757;
+        }
+        
+        .color-btn.green {
+            background: #2ed573;
+        }
+        
+        .color-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .reset-btn {
+            width: 100%;
+            margin-top: 10px;
+            padding: 12px;
+            background: #333;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        
+        .status-message {
+            text-align: center;
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 10px;
+            font-size: 14px;
+        }
+        
+        .status-message.success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-message.info {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Статус активности</h1>
+        
+        <div class="player-indicator">
+            Вы игрок: <span id="playerNumber">1</span>
+        </div>
+        
+        <div class="grid">
+            <div class="cell" id="cell1">
+                <div class="cell-label">Ячейка 1</div>
+                <div class="cell-status" id="cell1Status">Пусто</div>
+            </div>
+            <div class="cell" id="cell2">
+                <div class="cell-label">Ячейка 2</div>
+                <div class="cell-status" id="cell2Status">Пусто</div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button class="color-btn red" id="redBtn">Оффлайн 🔴</button>
+            <button class="color-btn green" id="greenBtn">Онлайн 🟢</button>
+        </div>
+        
+        <button class="reset-btn" id="resetBtn">Сбросить все 🔄</button>
+        
+        <div class="status-message info" id="statusMessage">
+            Выберите ячейку и статус
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    
+    <script>
+        // Firebase конфигурация - ЗАМЕНИТЕ НА СВОИ ДАННЫЕ!
+        const firebaseConfig = {
+            apiKey: "AIzaSyAiyhu2nrCh_nfdbanJ-TrHniqnyperHfY",
+            authDomain: "activity-1647a.firebaseapp.com",
+            databaseURL: "https://activity-1647a-default-rtdb.firebaseio.com",
+            projectId: "activity-1647a",
+            storageBucket: "activity-1647a.firebasestorage.app",
+            messagingSenderId: "468679562954",
+            appId: "1:468679562954:web:7cb1f3a7d486218b870633"
+        };
+        
+        // Инициализация Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        
+        // Определение игрока (простая логика)
+        let playerNumber = Math.random() < 0.5 ? 1 : 2;
+        
+        // Состояние игры
+        let selectedCell = null;
+        let gameState = {
+            cell1: { color: null, player: null },
+            cell2: { color: null, player: null }
+        };
+        
+        // DOM элементы
+        const cells = {
+            cell1: document.getElementById('cell1'),
+            cell2: document.getElementById('cell2')
+        };
+        
+        const statusElements = {
+            cell1: document.getElementById('cell1Status'),
+            cell2: document.getElementById('cell2Status')
+        };
+        
+        const playerIndicator = document.getElementById('playerNumber');
+        const statusMessage = document.getElementById('statusMessage');
+        
+        // Инициализация
+        playerIndicator.textContent = playerNumber;
+        
+        // Слушаем изменения в Firebase
+        database.ref('gameState').on('value', (snapshot) => {
+            const data = snapshot.val();
+            if (data) {
+                gameState = data;
+                updateUI();
+            }
+        });
+        
+        // Инициализация начального состояния
+        database.ref('gameState').once('value', (snapshot) => {
+            if (!snapshot.exists()) {
+                database.ref('gameState').set(gameState);
+            }
+        });
+        
+        // Обработчики выбора ячейки
+        cells.cell1.addEventListener('click', () => selectCell('cell1'));
+        cells.cell2.addEventListener('click', () => selectCell('cell2'));
+        
+        function selectCell(cellId) {
+            // Убираем выделение с предыдущей ячейки
+            if (selectedCell) {
+                cells[selectedCell].style.boxShadow = 'none';
+            }
+            
+            // Выделяем новую ячейку
+            selectedCell = cellId;
+            cells[cellId].style.boxShadow = '0 0 0 3px #764ba2';
+            
+            showMessage(`Выбрана ячейка ${cellId === 'cell1' ? '1' : '2'}. Выберите цвет.`, 'info');
+        }
+        
+        // Обработчики кнопок цветов
+        document.getElementById('redBtn').addEventListener('click', () => setColor('red'));
+        document.getElementById('greenBtn').addEventListener('click', () => setColor('green'));
+        
+        function setColor(color) {
+            if (!selectedCell) {
+                showMessage('Сначала выберите ячейку!', 'info');
+                return;
+            }
+            
+            const cellData = gameState[selectedCell];
+            
+            // Проверяем, не занята ли ячейка другим игроком
+            if (cellData.player && cellData.player !== playerNumber && cellData.color) {
+                showMessage('Эта ячейка уже занята другим игроком!', 'info');
+                return;
+            }
+            
+            // Обновляем состояние
+            gameState[selectedCell] = {
+                color: color,
+                player: playerNumber,
+                timestamp: Date.now()
+            };
+            
+            // Отправляем в Firebase
+            database.ref('gameState').update(gameState);
+            
+            showMessage(`Ячейка ${selectedCell === 'cell1' ? '1' : '2'} установлена в ${color === 'red' ? 'красный' : 'зеленый'} цвет`, 'success');
+        }
+        
+        // Сброс игры
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            if (confirm('Вы уверены, что хотите сбросить все ячейки?')) {
+                gameState = {
+                    cell1: { color: null, player: null },
+                    cell2: { color: null, player: null }
+                };
+                
+                database.ref('gameState').set(gameState);
+                showMessage('Все ячейки сброшены', 'info');
+                
+                if (selectedCell) {
+                    cells[selectedCell].style.boxShadow = 'none';
+                    selectedCell = null;
+                }
+            }
+        });
+        
+        function updateUI() {
+            // Обновляем ячейку 1
+            updateCell('cell1', gameState.cell1);
+            
+            // Обновляем ячейку 2
+            updateCell('cell2', gameState.cell2);
+        }
+        
+        function updateCell(cellId, cellData) {
+            const cell = cells[cellId];
+            const statusElement = statusElements[cellId];
+            
+            // Убираем все классы цветов
+            cell.classList.remove('selected-red', 'selected-green');
+            
+            if (cellData.color) {
+                // Устанавливаем цвет
+                cell.classList.add(`selected-${cellData.color}`);
+                
+                // Показываем информацию
+                const colorText = cellData.color === 'red' ? 'Красный' : 'Зеленый';
+                const playerText = cellData.player === playerNumber ? 'Вы' : `Игрок ${cellData.player}`;
+                statusElement.textContent = `${colorText} (${playerText})`;
+            } else {
+                statusElement.textContent = 'Пусто';
+            }
+        }
+        
+        function showMessage(message, type) {
+            statusMessage.textContent = message;
+            statusMessage.className = `status-message ${type}`;
+            
+            setTimeout(() => {
+                if (statusMessage.textContent === message) {
+                    statusMessage.className = 'status-message info';
+                    statusMessage.textContent = 'Выберите ячейку и цвет';
+                }
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
